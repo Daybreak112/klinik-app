@@ -96,7 +96,9 @@ textarea{width:100%;min-height:260px;border:1px solid #DCE1E6;border-radius:14px
 #viewer{position:fixed;inset:0;background:#525659;z-index:60;display:flex;flex-direction:column}
 #viewer .vb{background:#fff;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:10px;justify-content:space-between}
 #viewer .vb b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center}
-#pages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+#pages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;touch-action:pan-x pan-y}
+#pin{display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;min-width:100%}
+.hint{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(22,32,42,.85);color:#fff;font-size:13px;padding:8px 14px;border-radius:999px;pointer-events:none;transition:opacity .6s}
 #pages canvas{background:#fff;max-width:none;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .zoom{display:flex;gap:6px}
 .zoom button{border:0;background:#E3E7EB;border-radius:10px;width:40px;height:36px;font-size:18px}
@@ -312,7 +314,7 @@ function afterNote(n) {
   const btns = document.querySelectorAll("#art button.pdf");
   if (n.inl && btns.length === 1) {
     const b = btns[0], box = document.createElement("div"); box.className = "inlinepdf"; box.innerHTML = '<p style="color:var(--mut)">PDF wird geladen …</p>';
-    b.querySelector("span").textContent = "Vollbild / Zoom"; b.after(box); inlinePdf(b.dataset.pdf, box);
+    b.querySelector("span").textContent = "Vollbild – zum Vergrößern"; b.after(box); inlinePdf(b.dataset.pdf, box, n.t);
   }
   // Passwörter erst nach Tippen zeigen
   if (n.k === "secret") document.querySelectorAll("#art table.secret tbody tr").forEach((tr) => {
@@ -437,7 +439,9 @@ let pdfjs = null, pdfDoc = null, scale = 1;
 async function openPdf(fid, name) {
   $("#viewer").classList.remove("hidden"); $("#vTitle").textContent = name; $("#pages").innerHTML = '<p style="color:#fff">Öffne …</p>';
   try {
-    pdfDoc = await loadPdf(fid); scale = 1; renderPdf();
+    pdfDoc = await loadPdf(fid); scale = 1; await renderPdf();
+    if (!LS.get("pinchHint")) { LS.set("pinchHint", 1); const h = document.createElement("div"); h.className = "hint"; h.textContent = "Mit zwei Fingern größer ziehen";
+      $("#viewer").appendChild(h); setTimeout(() => (h.style.opacity = 0), 2200); setTimeout(() => h.remove(), 3000); }
   } catch (e) { $("#pages").innerHTML = '<p style="color:#fff;padding:20px">PDF konnte nicht geöffnet werden.</p>'; }
 }
 async function loadPdf(fid) {
@@ -449,9 +453,12 @@ async function loadPdf(fid) {
 let renderToken = 0;
 // Seiten als Platzhalter anlegen, gezeichnet wird erst, wenn sie ins Bild kommen
 async function drawPages(doc, box, w, root) {
-  const tok = ++renderToken; box.innerHTML = "";
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const tok = ++renderToken;
   const first = (await doc.getPage(1)).getViewport({ scale: 1 }), ratio = first.height / first.width;
+  if (tok !== renderToken) return;
+  box.innerHTML = "";
+  // Pixelgrenze für iOS-Canvas (ca. 16 Mio. Pixel) einhalten
+  const dpr = Math.max(0.5, Math.min(devicePixelRatio || 1, 2, Math.sqrt(15e6 / (w * w * ratio))));
   const io = new IntersectionObserver((ents) => ents.forEach(async (en) => {
     const c = en.target; if (!en.isIntersecting || c.dataset.done || tok !== renderToken) return; c.dataset.done = 1;
     const page = await doc.getPage(+c.dataset.p), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: (w / vp0.width) * dpr });
@@ -463,14 +470,56 @@ async function drawPages(doc, box, w, root) {
     box.appendChild(c); io.observe(c);
   }
 }
-async function inlinePdf(fid, box) {
-  try { const doc = await loadPdf(fid); drawPages(doc, box, Math.min($("#art").clientWidth - 8, 900), null); }
+async function inlinePdf(fid, box, name) {
+  try { const doc = await loadPdf(fid); await drawPages(doc, box, Math.min($("#art").clientWidth - 8, 900), null);
+    box.onclick = () => openPdf(fid, name); }
   catch (e) { box.innerHTML = '<p style="color:#B42318">PDF konnte nicht geladen werden.</p>'; }
 }
-async function renderPdf() { const box = $("#pages"); drawPages(pdfDoc, box, Math.min(box.clientWidth - 16, 900) * scale, box); }
+const baseW = () => Math.min($("#pages").clientWidth - 20, 900);
+async function renderPdf() {
+  const box = $("#pages"); let pin = $("#pin");
+  if (!pin) { box.innerHTML = '<div id="pin"></div>'; pin = $("#pin"); }
+  pin.style.transform = ""; await drawPages(pdfDoc, pin, baseW() * scale, box);
+}
+// Zoomen um einen Punkt (Bildschirmkoordinaten relativ zum Ansichtsbereich), Punkt bleibt stehen
+async function zoomTo(ns, mx, my) {
+  ns = Math.max(0.6, Math.min(ns, 5)); const box = $("#pages"), k = ns / scale;
+  const px = box.scrollLeft + mx - 10, py = box.scrollTop + my - 10;
+  scale = ns; await renderPdf();
+  box.scrollLeft = px * k + 10 - mx; box.scrollTop = py * k + 10 - my;
+}
+(() => {
+  const box = $("#pages"); let g = null;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 2 || !$("#pin")) return;
+    const r = box.getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    g = { d0: dist(e.touches), mx, my, r: 1 };
+    const pin = $("#pin"); pin.style.transformOrigin = `${box.scrollLeft + mx - 10}px ${box.scrollTop + my - 10}px`;
+  }, { passive: true });
+  box.addEventListener("touchmove", (e) => {
+    if (!g || e.touches.length !== 2) return; e.preventDefault();
+    g.r = Math.max(0.6 / scale, Math.min(dist(e.touches) / g.d0, 5 / scale)); $("#pin").style.transform = `scale(${g.r})`;
+  }, { passive: false });
+  box.addEventListener("touchend", (e) => {
+    if (!g || e.touches.length) return; const s = g; g = null;
+    if (Math.abs(s.r - 1) > 0.03) zoomTo(scale * s.r, s.mx, s.my); else $("#pin").style.transform = "";
+  });
+  // Doppeltippen: zwischen Seitenbreite und 2,5-fach wechseln
+  let last = 0;
+  box.addEventListener("touchend", (e) => {
+    if (e.changedTouches.length !== 1 || e.touches.length) return; const now = Date.now();
+    if (now - last < 300) { const r = box.getBoundingClientRect(), t = e.changedTouches[0]; zoomTo(scale > 1.2 ? 1 : 2.5, t.clientX - r.left, t.clientY - r.top); last = 0; }
+    else last = now;
+  });
+  ["gesturestart", "gesturechange"].forEach((ev) => box.addEventListener(ev, (e) => e.preventDefault()));
+  // Trackpad/Mac: Strg + Scrollrad
+  box.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoomTo(scale * (e.deltaY < 0 ? 1.15 : 0.87), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+})();
 $("#vClose").onclick = () => { $("#viewer").classList.add("hidden"); $("#pages").innerHTML = ""; pdfDoc = null; };
-$("#zIn").onclick = () => { scale = Math.min(scale * 1.4, 4); renderPdf(); };
-$("#zOut").onclick = () => { scale = Math.max(scale / 1.4, 0.6); renderPdf(); };
+const midZoom = (f) => { const b = $("#pages"); zoomTo(scale * f, b.clientWidth / 2, b.clientHeight / 2); };
+$("#zIn").onclick = () => midZoom(1.4);
+$("#zOut").onclick = () => midZoom(1 / 1.4);
 
 /* ---------- Updates ---------- */
 async function checkUpdate() {
