@@ -235,10 +235,12 @@ async function loadData() {
   DATA = JSON.parse(td.decode(await dec(KEY, buf)));
 }
 function lock() {
+  freeInline();
   DATA = null; KEY = null; $("#app").innerHTML = ""; $("#app").classList.add("hidden"); $("#bar").classList.add("hidden");
   $("#lock").classList.remove("hidden"); lockErr(""); start();
 }
 function unlocked() {
+  if (location.hash) history.replaceState(null, "", location.pathname);
   $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#bar").classList.remove("hidden"); route();
 }
 let hiddenAt = 0;
@@ -385,8 +387,11 @@ function searchHtml(q, onlyPhones) {
 }
 
 /* ---------- Router ---------- */
+let inlineDoc = null;
+function freeInline() { try { inlineDoc && inlineDoc.destroy(); } catch {} inlineDoc = null; renderToken++; }
 function route() {
   if (!DATA) return;
+  freeInline();
   const h = decodeURIComponent(location.hash.slice(1));
   const [v, a] = h.split("/");
   Q = "";
@@ -436,10 +441,10 @@ addEventListener("offline", () => !location.hash && route());
 
 /* ---------- PDF ---------- */
 let pdfjs = null, pdfDoc = null, scale = 1;
-async function openPdf(fid, name) {
+async function openPdf(fid, name, existing) {
   $("#viewer").classList.remove("hidden"); $("#vTitle").textContent = name; $("#pages").innerHTML = '<p style="color:#fff">Öffne …</p>';
   try {
-    pdfDoc = await loadPdf(fid); scale = 1; await renderPdf();
+    pdfDoc = existing || await loadPdf(fid); scale = 1; await renderPdf();
     if (!LS.get("pinchHint")) { LS.set("pinchHint", 1); const h = document.createElement("div"); h.className = "hint"; h.textContent = "Mit zwei Fingern größer ziehen";
       $("#viewer").appendChild(h); setTimeout(() => (h.style.opacity = 0), 2200); setTimeout(() => h.remove(), 3000); }
   } catch (e) { $("#pages").innerHTML = '<p style="color:#fff;padding:20px">PDF konnte nicht geöffnet werden.</p>'; }
@@ -471,8 +476,8 @@ async function drawPages(doc, box, w, root) {
   }
 }
 async function inlinePdf(fid, box, name) {
-  try { const doc = await loadPdf(fid); await drawPages(doc, box, Math.min($("#art").clientWidth - 8, 900), null);
-    box.onclick = () => openPdf(fid, name); }
+  try { const doc = await loadPdf(fid); inlineDoc = doc; await drawPages(doc, box, Math.min($("#art").clientWidth - 8, 900), null);
+    box.onclick = () => openPdf(fid, name, doc); }
   catch (e) { box.innerHTML = '<p style="color:#B42318">PDF konnte nicht geladen werden.</p>'; }
 }
 const baseW = () => Math.min($("#pages").clientWidth - 20, 900);
@@ -516,7 +521,7 @@ async function zoomTo(ns, mx, my) {
   // Trackpad/Mac: Strg + Scrollrad
   box.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoomTo(scale * (e.deltaY < 0 ? 1.15 : 0.87), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 })();
-$("#vClose").onclick = () => { $("#viewer").classList.add("hidden"); $("#pages").innerHTML = ""; pdfDoc = null; };
+$("#vClose").onclick = () => { $("#viewer").classList.add("hidden"); $("#pages").innerHTML = ""; try { pdfDoc && pdfDoc !== inlineDoc && pdfDoc.destroy(); } catch {} pdfDoc = null; };
 const midZoom = (f) => { const b = $("#pages"); zoomTo(scale * f, b.clientWidth / 2, b.clientHeight / 2); };
 $("#zIn").onclick = () => midZoom(1.4);
 $("#zOut").onclick = () => midZoom(1 / 1.4);
