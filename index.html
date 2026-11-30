@@ -48,6 +48,10 @@ main{padding:0 20px}
 .chev{color:#8A949E;font-size:20px}
 .tag{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .num{border:0;background:var(--accl);color:var(--acc2);font-weight:700;font-size:15px;border-radius:10px;padding:0 12px;min-height:40px;white-space:nowrap}
+.nums{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+.num.sm{background:#F1F4F7;color:var(--mut);font-weight:600;font-size:13px;min-height:34px}
+.inlinepdf{margin:10px -10px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.inlinepdf canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);border-radius:4px}
 .num.ok{background:var(--acc);color:#fff}
 .back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
 .star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
@@ -257,7 +261,7 @@ const noteBy = (title) => DATA.notes.find((n) => n.t === title);
 
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); }
 async function copy(v, btn) {
-  try { await navigator.clipboard.writeText(v.replace(/\s·.*$/, "")); } catch { const r = document.createRange(); r.selectNodeContents(btn); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  try { await navigator.clipboard.writeText(v.replace(/\s·.*$/, "").replace(/^\D+(?=\d)/, "")); } catch { const r = document.createRange(); r.selectNodeContents(btn); getSelection().removeAllRanges(); getSelection().addRange(r); }
   toast("Kopiert: " + v); if (btn) { btn.classList.add("ok"); setTimeout(() => btn.classList.remove("ok"), 900); }
 }
 
@@ -305,6 +309,11 @@ function vNote(id) {
     + `<main><div style="margin:0 0 10px">${tag(n.c, catName(n.c))}</div><article id="art">${body}</article></main>`;
 }
 function afterNote(n) {
+  const btns = document.querySelectorAll("#art button.pdf");
+  if (n.inl && btns.length === 1) {
+    const b = btns[0], box = document.createElement("div"); box.className = "inlinepdf"; box.innerHTML = '<p style="color:var(--mut)">PDF wird geladen …</p>';
+    b.querySelector("span").textContent = "Vollbild / Zoom"; b.after(box); inlinePdf(b.dataset.pdf, box);
+  }
   // Passwörter erst nach Tippen zeigen
   if (n.k === "secret") document.querySelectorAll("#art table.secret tbody tr").forEach((tr) => {
     const td = tr.children[2]; if (!td) return; td.classList.add("mask"); td.title = "Tippen zum Anzeigen";
@@ -316,7 +325,17 @@ function vTel() {
   const secs = []; DATA.phones.forEach((p) => { let s = secs.find((x) => x.n === p.sec); if (!s) secs.push((s = { n: p.sec, items: [] })); s.items.push(p); });
   return header("Telefonbuch", { ph: "Name, Bereich oder Nummer" }) + `<main id="res">${secs.map((s) => phoneSec(s.n, s.items)).join("")}</main>`;
 }
-const phoneRow = (p) => `<div class="li"><span class="t"><b>${esc(p.n)}</b><small>${esc(p.sec)}</small></span><button class="num" data-copy="${esc(p.v)}">${esc(p.v)}</button></div>`;
+function phoneParts(v) {
+  const segs = v.split(/\s·\s/), main = segs.shift(), out = [];
+  main.split(/\s*\/\s*|\s+oder\s+/).filter(Boolean).forEach((n) => out.push({ l: n, c: n }));
+  segs.forEach((s) => {
+    const m = s.match(/^(.*?)\s*([0-9][0-9 ()\-]*[0-9])$/);
+    if (!m) return out.push({ l: s, c: s, s: 1 });
+    m[2].split(/\s*\/\s*/).forEach((n) => out.push({ l: (m[1] ? m[1] + " " : "") + n, c: n.replace(/[()]/g, ""), s: 1 }));
+  });
+  return out;
+}
+const phoneRow = (p) => `<div class="li"><span class="t"><b>${esc(p.n)}</b><small>${esc(p.sec)}</small></span><span class="nums">${phoneParts(p.v).map((x) => `<button class="num${x.s ? " sm" : ""}" data-copy="${esc(x.c)}">${esc(x.l)}</button>`).join("")}</span></div>`;
 const phoneSec = (n, items) => `<h2 class="sec">${esc(n)}</h2><div class="list">${items.map(phoneRow).join("")}</div>`;
 
 function vFav() {
@@ -418,28 +437,37 @@ let pdfjs = null, pdfDoc = null, scale = 1;
 async function openPdf(fid, name) {
   $("#viewer").classList.remove("hidden"); $("#vTitle").textContent = name; $("#pages").innerHTML = '<p style="color:#fff">Öffne …</p>';
   try {
-    pdfjs = pdfjs || await import("./pdf.min.mjs");
-    pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
-    const buf = await dec(KEY, await (await fetch("data/p/" + fid + ".bin")).arrayBuffer());
-    pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise; scale = 1; renderPdf();
+    pdfDoc = await loadPdf(fid); scale = 1; renderPdf();
   } catch (e) { $("#pages").innerHTML = '<p style="color:#fff;padding:20px">PDF konnte nicht geöffnet werden.</p>'; }
 }
-let renderToken = 0;
-async function renderPdf() {
-  const tok = ++renderToken, box = $("#pages"); box.innerHTML = "";
-  const w = Math.min(box.clientWidth - 16, 900) * scale, dpr = Math.min(devicePixelRatio || 1, 2);
-  const canv = [];
-  for (let i = 1; i <= pdfDoc.numPages; i++) {
-    const page = await pdfDoc.getPage(i); if (tok !== renderToken) return;
-    const vp0 = page.getViewport({ scale: 1 }), s = w / vp0.width, vp = page.getViewport({ scale: s * dpr });
-    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; c.style.width = w + "px"; c.style.height = vp.height / dpr + "px";
-    box.appendChild(c); canv.push([page, c, vp]);
-  }
-  // sichtbare Seiten zuerst zeichnen
-  const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting && !en.target.dataset.done) { en.target.dataset.done = 1;
-    const [page, c, vp] = canv.find((x) => x[1] === en.target); page.render({ canvasContext: c.getContext("2d"), viewport: vp }); } }), { root: box, rootMargin: "800px" });
-  canv.forEach(([, c]) => io.observe(c));
+async function loadPdf(fid) {
+  pdfjs = pdfjs || await import("./pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
+  const buf = await dec(KEY, await (await fetch("data/p/" + fid + ".bin")).arrayBuffer());
+  return pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
 }
+let renderToken = 0;
+// Seiten als Platzhalter anlegen, gezeichnet wird erst, wenn sie ins Bild kommen
+async function drawPages(doc, box, w, root) {
+  const tok = ++renderToken; box.innerHTML = "";
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const first = (await doc.getPage(1)).getViewport({ scale: 1 }), ratio = first.height / first.width;
+  const io = new IntersectionObserver((ents) => ents.forEach(async (en) => {
+    const c = en.target; if (!en.isIntersecting || c.dataset.done || tok !== renderToken) return; c.dataset.done = 1;
+    const page = await doc.getPage(+c.dataset.p), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: (w / vp0.width) * dpr });
+    c.width = vp.width; c.height = vp.height; c.style.height = vp.height / dpr + "px";
+    page.render({ canvasContext: c.getContext("2d"), viewport: vp });
+  }), { root, rootMargin: "1200px" });
+  for (let i = 1; i <= doc.numPages; i++) {
+    const c = document.createElement("canvas"); c.dataset.p = i; c.style.width = w + "px"; c.style.height = Math.round(w * ratio) + "px";
+    box.appendChild(c); io.observe(c);
+  }
+}
+async function inlinePdf(fid, box) {
+  try { const doc = await loadPdf(fid); drawPages(doc, box, Math.min($("#art").clientWidth - 8, 900), null); }
+  catch (e) { box.innerHTML = '<p style="color:#B42318">PDF konnte nicht geladen werden.</p>'; }
+}
+async function renderPdf() { const box = $("#pages"); drawPages(pdfDoc, box, Math.min(box.clientWidth - 16, 900) * scale, box); }
 $("#vClose").onclick = () => { $("#viewer").classList.add("hidden"); $("#pages").innerHTML = ""; pdfDoc = null; };
 $("#zIn").onclick = () => { scale = Math.min(scale * 1.4, 4); renderPdf(); };
 $("#zOut").onclick = () => { scale = Math.max(scale / 1.4, 0.6); renderPdf(); };
