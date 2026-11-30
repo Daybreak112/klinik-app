@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Klinik">
+<meta name="theme-color" content="#F3F5F7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Klinik</title>
+<style>
+:root{--bg:#F3F5F7;--card:#fff;--line:#E3E7EB;--ink:#16202A;--mut:#5B6672;--acc:#0E7C7B;--acc2:#0b6665;--accl:#DDEFEE;--org:#E8772E}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+.hidden{display:none!important}
+#app{max-width:720px;margin:0 auto;min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header.top{padding:calc(14px + env(safe-area-inset-top)) 20px 10px;display:flex;flex-direction:column;gap:12px;position:sticky;top:0;background:var(--bg);z-index:5}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.4px}
+h2.sec{margin:18px 0 8px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.pill{font-size:12px;font-weight:600;color:var(--acc2);background:var(--accl);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.pill.off{color:#8a4a10;background:#FDEBDD}
+.search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #DCE1E6;border-radius:14px;padding:0 14px;height:48px}
+.search input{border:0;outline:0;font:inherit;font-size:16px;background:transparent;flex:1;min-width:0}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.back{align-self:flex-start}
+.secret{font-size:13.5px}
+.search .x{border:0;background:none;color:var(--mut);font-size:20px;padding:4px 6px}
+main{padding:0 20px}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick button{border:0;background:var(--acc);color:#fff;border-radius:14px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:58px}
+.quick span{font-size:12px;opacity:.88}.quick b{font-size:19px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:6px}
+.tile i{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal}
+.tile b{font-size:15px}.tile small{font-size:12px;color:var(--mut)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;min-height:50px;border-bottom:1px solid #EEF1F3}
+.li:last-child{border-bottom:0}
+.li .t{display:flex;flex-direction:column;min-width:0}
+.li .t b{font-weight:500;font-size:15px}
+.li .t small{color:var(--mut);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chev{color:#8A949E;font-size:20px}
+.tag{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.num{border:0;background:var(--accl);color:var(--acc2);font-weight:700;font-size:15px;border-radius:10px;padding:0 12px;min-height:40px;white-space:nowrap}
+.num.ok{background:var(--acc);color:#fff}
+.back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
+.star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
+.star.on{color:var(--org)}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 16px 16px;overflow-wrap:anywhere}
+article h2{font-size:18px;margin:18px 0 6px}article h3{font-size:16px;margin:16px 0 4px}
+article table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14.5px}
+article th,article td{border-bottom:1px solid #EEF1F3;padding:8px 6px;text-align:left;vertical-align:top}
+article th{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+article ul,article ol{padding-left:20px}article li{margin:3px 0}
+article a.wl{color:var(--acc2);font-weight:600;text-decoration:underline}
+.callout{border-radius:12px;padding:10px 12px;margin:10px 0;background:#F1F4F7;font-size:14px}
+.callout.warning,.callout.danger{background:#FDEBDD}
+.pdf{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:1px solid #BFDCDB;background:var(--accl);color:var(--acc2);border-radius:14px;padding:12px 14px;margin:10px 0;text-align:left}
+.pdf span{font-weight:700}.pdf small{color:var(--mut)}
+.missing{color:#8a4a10}
+.secret td:nth-child(3){font-family:ui-monospace,Menlo,monospace}
+.mask{filter:blur(6px);cursor:pointer}
+nav.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:6px 12px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;align-items:center;z-index:10}
+nav.bar button{border:0;background:none;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;padding:4px 0}
+nav.bar button.on{color:var(--acc2);font-weight:600}
+nav.bar .plus{width:50px;height:50px;border-radius:25px;background:var(--org);color:#fff;font-size:28px;min-width:50px}
+svg{display:block}
+textarea{width:100%;min-height:260px;border:1px solid #DCE1E6;border-radius:14px;padding:12px;font:inherit;background:#fff;resize:vertical}
+.btn{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:12px;padding:0 16px;min-height:46px}
+.btn.sec{background:#E3E7EB;color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16202A;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50}
+/* Sperrbildschirm */
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+#lock .logo{width:64px;height:64px;border-radius:16px;background:var(--acc) url(icon-180.png) center/cover}
+#lock h1{font-size:24px}
+#lock p{margin:0;color:var(--mut);text-align:center;max-width:320px}
+.dots{display:flex;gap:14px;margin:6px 0}
+.dots i{width:14px;height:14px;border-radius:7px;border:2px solid var(--acc)}
+.dots i.f{background:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}
+.pad button{height:72px;border-radius:36px;border:0;background:#fff;font-size:26px;font-weight:500;box-shadow:0 1px 0 var(--line)}
+.pad button.blank{visibility:hidden}
+#pw{width:100%;max-width:320px;height:50px;border:1px solid #DCE1E6;border-radius:14px;padding:0 14px;font:inherit;font-size:17px}
+.err{color:#B42318;font-weight:600;min-height:22px}
+/* PDF-Ansicht */
+#viewer{position:fixed;inset:0;background:#525659;z-index:60;display:flex;flex-direction:column}
+#viewer .vb{background:#fff;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+#viewer .vb b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center}
+#pages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+#pages canvas{background:#fff;max-width:none;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.zoom{display:flex;gap:6px}
+.zoom button{border:0;background:#E3E7EB;border-radius:10px;width:40px;height:36px;font-size:18px}
+mark{background:#FFE7A3;border-radius:3px;padding:0 1px}
+</style>
+</head>
+<body>
+<div id="lock">
+  <div class="logo" aria-hidden="true"></div>
+  <h1 id="lockTitle">Klinik</h1>
+  <p id="lockText">Lade …</p>
+  <div id="pwBox" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:12px">
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort">
+    <button class="btn" id="pwGo" style="width:100%;max-width:320px">Entsperren</button>
+  </div>
+  <div id="pinBox" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad"></div>
+    <button class="back" id="forgot">PIN vergessen? Mit Passwort entsperren</button>
+  </div>
+  <div class="err" id="lockErr" role="alert"></div>
+</div>
+
+<div id="app" class="hidden"></div>
+<nav class="bar hidden" id="bar">
+  <button data-go="" id="nbHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Start</button>
+  <button data-go="fav" id="nbFav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L3 10l6-1z"/></svg>Favoriten</button>
+  <button data-go="zettel" class="plus" aria-label="Notizzettel">+</button>
+  <button data-go="tel" id="nbTel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 005 5l2-3 5 2v4a2 2 0 01-2 2A17 17 0 013 6a2 2 0 012-2"/></svg>Telefon</button>
+  <button data-go="mehr" id="nbMehr"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mehr</button>
+</nav>
+
+<div id="viewer" class="hidden">
+  <div class="vb">
+    <button class="back" id="vClose">‹ Zurück</button>
+    <b id="vTitle"></b>
+    <div class="zoom"><button id="zOut" aria-label="Verkleinern">−</button><button id="zIn" aria-label="Vergrößern">+</button></div>
+  </div>
+  <div id="pages"></div>
+</div>
+
+<script type="module">
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const LS = { get: (k, d) => { try { const v = localStorage.getItem("klinik." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+             set: (k, v) => { try { localStorage.setItem("klinik." + k, JSON.stringify(v)); } catch {} } };
+
+const CAT_STYLE = {
+  geburtshilfe: { bg: "#FDEBDD", fg: "#9A4A0C", ic: '<circle cx="12" cy="8" r="4"/><path d="M6 21c0-4 3-7 6-7s6 3 6 7"/>' },
+  gyn: { bg: "#DDEFEE", fg: "#0b6665", ic: '<path d="M12 3v18M5 10h14"/>' },
+  onko: { bg: "#E6E9F7", fg: "#3B4AA0", ic: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>' },
+  op: { bg: "#EEE6F3", fg: "#6B3D8A", ic: '<path d="M4 20L20 4M14 4h6v6"/>' },
+  orga: { bg: "#F1F1EC", fg: "#5B5A4A", ic: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>' },
+  tel: { bg: "#DDEFEE", fg: "#0b6665", ic: '<path d="M5 4h4l2 5-3 2a11 11 0 005 5l2-3 5 2v4a2 2 0 01-2 2A17 17 0 013 6a2 2 0 012-2"/>' },
+};
+const icon = (c) => `<i style="background:${CAT_STYLE[c].bg}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${CAT_STYLE[c].fg}" stroke-width="2" aria-hidden="true">${CAT_STYLE[c].ic}</svg></i>`;
+const tag = (c, n) => `<span class="tag" style="background:${CAT_STYLE[c].bg};color:${CAT_STYLE[c].fg}">${esc(n)}</span>`;
+
+let DATA = null, KEY = null, Q = "";
+
+/* ---------- Krypto ---------- */
+async function pbkdf2(secret, salt, iter, usage) {
+  const base = await crypto.subtle.importKey("raw", te.encode(secret), "PBKDF2", false, ["deriveKey", "deriveBits"]);
+  if (usage === "bits") return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, 256));
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+}
+async function dec(key, buf) {
+  const u = new Uint8Array(buf);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12));
+}
+function idb() {
+  return new Promise((res, rej) => { const r = indexedDB.open("klinik", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+async function idbGet(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction("k").objectStore("k").get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); }
+async function idbSet(k, v) { const db = await idb(); return new Promise((res) => { const t = db.transaction("k", "readwrite"); t.objectStore("k").put(v, k); t.oncomplete = res; t.onerror = res; }); }
+async function idbDel(k) { const db = await idb(); return new Promise((res) => { const t = db.transaction("k", "readwrite"); t.objectStore("k").delete(k); t.oncomplete = res; t.onerror = res; }); }
+
+/* ---------- Sperrbildschirm ---------- */
+const lockErr = (t) => ($("#lockErr").textContent = t || "");
+let pinBuf = "", pinMode = "check", pinFirst = "";
+function buildPad() {
+  const keys = ["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  $("#pad").innerHTML = keys.map((k) => `<button type="button" class="${k ? "" : "blank"}" data-k="${k}" aria-label="${k === "⌫" ? "Löschen" : k}">${k}</button>`).join("");
+  $("#pad").onclick = (e) => { const k = e.target.closest("button")?.dataset.k; if (!k) return;
+    if (k === "⌫") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
+    drawDots(); if (pinBuf.length === 4) setTimeout(pinDone, 120); };
+}
+const drawDots = () => [...$("#dots").children].forEach((d, i) => d.classList.toggle("f", i < pinBuf.length));
+function showPin(mode, text) {
+  pinMode = mode; pinBuf = ""; drawDots();
+  $("#lockText").textContent = text; $("#pwBox").classList.add("hidden"); $("#pinBox").classList.remove("hidden");
+  $("#forgot").classList.toggle("hidden", mode !== "check");
+}
+function showPw(text) {
+  $("#lockText").textContent = text; $("#pinBox").classList.add("hidden"); $("#pwBox").classList.remove("hidden");
+  setTimeout(() => $("#pw").focus(), 50);
+}
+async function pinHash(pin) { const s = b64(LS.get("pinSalt", "")); return btoa(String.fromCharCode(...await pbkdf2(pin, s, 100000, "bits"))); }
+async function pinDone() {
+  const pin = pinBuf; pinBuf = ""; drawDots();
+  if (pinMode === "set1") { pinFirst = pin; showPin("set2", "PIN zur Bestätigung noch einmal eingeben"); return; }
+  if (pinMode === "set2") {
+    if (pin !== pinFirst) { lockErr("Die PINs stimmen nicht überein."); showPin("set1", "Neue 4-stellige PIN für dieses Gerät festlegen"); return; }
+    const salt = crypto.getRandomValues(new Uint8Array(16)); LS.set("pinSalt", btoa(String.fromCharCode(...salt)));
+    LS.set("pinHash", await pinHash(pin)); LS.set("pinFails", 0); lockErr(""); unlocked(); return;
+  }
+  if (await pinHash(pin) === LS.get("pinHash")) { LS.set("pinFails", 0); lockErr(""); KEY = await idbGet("dataKey"); await loadData(); unlocked(); return; }
+  const f = LS.get("pinFails", 0) + 1; LS.set("pinFails", f);
+  if (f >= 5) { await forget(); lockErr("5 falsche Versuche – bitte mit Passwort entsperren."); showPw("Passwort eingeben"); return; }
+  lockErr(`Falsche PIN (${f}/5)`);
+}
+async function forget() { await idbDel("dataKey"); LS.set("pinHash", null); LS.set("pinFails", 0); KEY = null; }
+async function unlockWithPassword() {
+  const pw = $("#pw").value; if (!pw) return;
+  lockErr(""); $("#pwGo").disabled = true; $("#lockText").textContent = "Entschlüssele …";
+  try {
+    const k = await (await fetch("key.json")).json();
+    const wrapKey = await pbkdf2(pw, b64(k.salt), k.iter);
+    const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(k.iv) }, wrapKey, b64(k.wrapped));
+    KEY = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    await loadData(); await idbSet("dataKey", KEY); $("#pw").value = "";
+    showPin("set1", "Fast fertig: 4-stellige PIN für dieses Gerät festlegen");
+  } catch (e) { KEY = null; lockErr("Passwort falsch."); $("#lockText").textContent = "Passwort eingeben"; }
+  $("#pwGo").disabled = false;
+}
+$("#pwGo").onclick = unlockWithPassword;
+$("#pw").onkeydown = (e) => { if (e.key === "Enter") unlockWithPassword(); };
+$("#forgot").onclick = async () => { await forget(); lockErr(""); showPw("Mit deinem Passwort entsperren"); };
+
+async function loadData() {
+  const buf = await (await fetch("data/inhalt.bin")).arrayBuffer();
+  DATA = JSON.parse(td.decode(await dec(KEY, buf)));
+}
+function lock() {
+  DATA = null; KEY = null; $("#app").innerHTML = ""; $("#app").classList.add("hidden"); $("#bar").classList.add("hidden");
+  $("#lock").classList.remove("hidden"); lockErr(""); start();
+}
+function unlocked() {
+  $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#bar").classList.remove("hidden"); route();
+}
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (DATA && hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) lock();
+});
+
+async function start() {
+  buildPad();
+  const stored = await idbGet("dataKey");
+  if (stored && LS.get("pinHash")) { $("#lockTitle").textContent = "Klinik"; showPin("check", "PIN eingeben"); }
+  else showPw("Einmalig pro Gerät: Passwort eingeben");
+}
+
+/* ---------- Ansichten ---------- */
+const favs = () => LS.get("favs", []);
+const isFav = (id) => favs().includes(id);
+function toggleFav(id) { const f = favs(); LS.set("favs", f.includes(id) ? f.filter((x) => x !== id) : [...f, id]); }
+const catName = (c) => DATA.cats.find((x) => x.id === c)?.n || "";
+const noteBy = (title) => DATA.notes.find((n) => n.t === title);
+
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); }
+async function copy(v, btn) {
+  try { await navigator.clipboard.writeText(v.replace(/\s·.*$/, "")); } catch { const r = document.createRange(); r.selectNodeContents(btn); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  toast("Kopiert: " + v); if (btn) { btn.classList.add("ok"); setTimeout(() => btn.classList.remove("ok"), 900); }
+}
+
+const header = (title, opts = {}) => `<header class="top">
+  ${opts.back ? `<button class="back" data-back>‹ ${esc(opts.back)}</button>` : ""}
+  <div class="row"><h1>${esc(title)}</h1>${opts.right || ""}</div>
+  ${opts.search !== false ? `<label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6672" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+  <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(opts.ph || "Suche: Cytotec, Anästhesie, Fax …")}" value="${esc(Q)}" aria-label="Suche">
+  <button class="x ${Q ? "" : "hidden"}" id="qx" aria-label="Suche leeren">×</button></label>` : ""}
+</header>`;
+
+function vHome() {
+  const counts = {}; DATA.notes.forEach((n) => (counts[n.c] = (counts[n.c] || 0) + 1));
+  const online = navigator.onLine;
+  return header("Klinik", { right: `<span class="pill ${online ? "" : "off"}">${online ? "● bereit" : "● offline"}</span>` }) + `<main id="res">
+  <h2 class="sec">Schnellwahl</h2>
+  <div class="quick">${DATA.quick.map((q) => `<button data-copy="${esc(q.v)}"><span>${esc(q.n)}</span><b>${esc(q.v)}</b></button>`).join("")}</div>
+  <h2 class="sec">Bereiche</h2>
+  <div class="tiles">
+    ${DATA.cats.filter((c) => c.id !== "orga").map((c) => `<button class="tile" data-go="cat/${c.id}">${icon(c.id)}<b>${esc(c.n)}</b><small>${counts[c.id] || 0} Einträge</small></button>`).join("")}
+    <button class="tile" data-go="tel">${icon("tel")}<b>Telefonbuch</b><small>${DATA.phones.length} Einträge</small></button>
+    <button class="tile" data-go="cat/orga">${icon("orga")}<b>Organisatorisches</b><small>Zugänge, Arztbriefe …</small></button>
+  </div>
+  ${recentHtml()}
+  </main>`;
+}
+function recentHtml() {
+  const r = LS.get("recent", []).map((id) => DATA.notes.find((n) => n.id === id)).filter(Boolean).slice(0, 4);
+  if (!r.length) return "";
+  return `<h2 class="sec">Zuletzt geöffnet</h2><div class="list">${r.map(noteRow).join("")}</div>`;
+}
+const noteRow = (n) => `<button class="li" data-go="${n.k === "phone" ? "tel" : "n/" + n.id}"><span class="t"><b>${esc(n.t)}</b><small>${n.empty ? "noch leer" : esc(n.x.slice(0, 80))}</small></span><span class="chev">›</span></button>`;
+
+function vCat(c) {
+  const ns = DATA.notes.filter((n) => n.c === c);
+  return header(catName(c), { back: "Start" }) + `<main id="res"><div class="list" style="margin-top:6px">${ns.map(noteRow).join("")}</div></main>`;
+}
+
+function vNote(id) {
+  const n = DATA.notes.find((x) => x.id === id); if (!n) return vHome();
+  const r = LS.get("recent", []).filter((x) => x !== id); r.unshift(id); LS.set("recent", r.slice(0, 8));
+  let body = n.h;
+  if (n.k === "secret") body = body.replace(/<table>/, '<table class="secret">');
+  return header(n.t, { back: catName(n.c), search: false, right: `<button class="star ${isFav(id) ? "on" : ""}" data-fav="${id}" aria-label="Favorit">★</button>` })
+    + `<main><div style="margin:0 0 10px">${tag(n.c, catName(n.c))}</div><article id="art">${body}</article></main>`;
+}
+function afterNote(n) {
+  // Passwörter erst nach Tippen zeigen
+  if (n.k === "secret") document.querySelectorAll("#art table.secret tbody tr").forEach((tr) => {
+    const td = tr.children[2]; if (!td) return; td.classList.add("mask"); td.title = "Tippen zum Anzeigen";
+    td.onclick = () => { if (td.classList.contains("mask")) td.classList.remove("mask"); else copy(td.textContent, null); };
+  });
+}
+
+function vTel() {
+  const secs = []; DATA.phones.forEach((p) => { let s = secs.find((x) => x.n === p.sec); if (!s) secs.push((s = { n: p.sec, items: [] })); s.items.push(p); });
+  return header("Telefonbuch", { ph: "Name, Bereich oder Nummer" }) + `<main id="res">${secs.map((s) => phoneSec(s.n, s.items)).join("")}</main>`;
+}
+const phoneRow = (p) => `<div class="li"><span class="t"><b>${esc(p.n)}</b><small>${esc(p.sec)}</small></span><button class="num" data-copy="${esc(p.v)}">${esc(p.v)}</button></div>`;
+const phoneSec = (n, items) => `<h2 class="sec">${esc(n)}</h2><div class="list">${items.map(phoneRow).join("")}</div>`;
+
+function vFav() {
+  const f = favs().map((id) => DATA.notes.find((n) => n.id === id)).filter(Boolean);
+  return header("Favoriten", { search: false }) + `<main>${f.length ? `<div class="list">${f.map(noteRow).join("")}</div>` : `<p style="color:var(--mut)">Noch keine Favoriten. In einem Eintrag oben rechts auf ★ tippen.</p>`}</main>`;
+}
+function vZettel() {
+  return header("Notizzettel", { search: false }) + `<main>
+  <p style="color:var(--mut);margin:0 0 10px">Für schnelle Notizen unterwegs. Bleibt nur auf diesem Gerät. Zum Einsortieren kopieren und Claude schicken.</p>
+  <textarea id="zt" placeholder="z. B. Neue Nummer Kreißsaal-Leitung: …">${esc(LS.get("zettel", ""))}</textarea>
+  <div class="row" style="margin-top:10px;justify-content:flex-start">
+    <button class="btn" id="zCopy">Für Claude kopieren</button><button class="btn sec" id="zClear">Leeren</button></div></main>`;
+}
+function vMehr() {
+  return header("Mehr", { search: false }) + `<main><div class="list">
+    <button class="li" id="mLock"><span class="t"><b>Jetzt sperren</b></span><span class="chev">›</span></button>
+    <button class="li" id="mUpd"><span class="t"><b>Nach Aktualisierung suchen</b><small>Stand: ${esc(DATA.stand)}</small></span><span class="chev">›</span></button>
+    <button class="li" id="mReset"><span class="t"><b>PIN zurücksetzen</b><small>Danach einmal mit Passwort entsperren</small></span><span class="chev">›</span></button>
+  </div>
+  <p style="color:var(--mut);font-size:13px;margin-top:16px">Alle Inhalte sind verschlüsselt auf diesem Gerät gespeichert und funktionieren ohne Netz. Nach 5 Minuten im Hintergrund sperrt sich die App.</p></main>`;
+}
+
+/* ---------- Suche ---------- */
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
+function hi(text, q) {
+  const i = norm(text).indexOf(norm(q)); if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+}
+function snippet(x, q) {
+  const i = norm(x).indexOf(norm(q)); if (i < 0) return esc(x.slice(0, 90));
+  const s = Math.max(0, i - 35); const part = (s ? "…" : "") + x.slice(s, i + q.length + 55) + "…";
+  return hi(part, q);
+}
+function searchHtml(q, onlyPhones) {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const match = (t) => { const n = norm(t); return words.every((w) => n.includes(w)); };
+  const ph = DATA.phones.filter((p) => match(p.n + " " + p.sec + " " + p.v));
+  const ns = onlyPhones ? [] : DATA.notes.filter((n) => match(n.t + " " + n.x + " " + n.g.join(" ") + " " + catName(n.c)))
+    .sort((a, b) => (match(b.t) ? 1 : 0) - (match(a.t) ? 1 : 0));
+  if (!ph.length && !ns.length) return `<p style="color:var(--mut);margin-top:16px">Nichts gefunden zu „${esc(q)}“.</p>`;
+  let h = "";
+  if (ns.length) h += `<h2 class="sec">Einträge (${ns.length})</h2><div class="list">${ns.map((n) => `<button class="li" data-go="${n.k === "phone" ? "tel" : "n/" + n.id}"><span class="t"><b>${hi(n.t, words[0])}</b><small>${snippet(n.x, words[0])}</small></span>${tag(n.c, catName(n.c))}</button>`).join("")}</div>`;
+  if (ph.length) h += `<h2 class="sec">Telefon (${ph.length})</h2><div class="list">${ph.map(phoneRow).join("")}</div>`;
+  return h;
+}
+
+/* ---------- Router ---------- */
+function route() {
+  if (!DATA) return;
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [v, a] = h.split("/");
+  Q = "";
+  let html, after = null;
+  if (v === "cat") html = vCat(a);
+  else if (v === "n") { html = vNote(a); after = () => afterNote(DATA.notes.find((x) => x.id === a)); }
+  else if (v === "tel") html = vTel();
+  else if (v === "fav") html = vFav();
+  else if (v === "zettel") html = vZettel();
+  else if (v === "mehr") html = vMehr();
+  else html = vHome();
+  $("#app").innerHTML = html; window.scrollTo(0, 0);
+  document.querySelectorAll("nav.bar button").forEach((b) => b.classList.toggle("on", b.dataset.go === (v || "")));
+  wire(v); after && after();
+}
+function wire(v) {
+  const q = $("#q");
+  if (q) {
+    const base = $("#res").innerHTML;
+    q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#res").innerHTML = Q ? searchHtml(Q, v === "tel") : base; };
+    $("#qx").onclick = () => { q.value = ""; q.oninput(); q.focus(); };
+  }
+  if (v === "zettel") {
+    $("#zt").oninput = (e) => LS.set("zettel", e.target.value);
+    $("#zCopy").onclick = () => copy("Für die Klinik-App:\n" + $("#zt").value, null);
+    $("#zClear").onclick = () => { if ($("#zt").value && confirm("Notizzettel wirklich leeren?")) { $("#zt").value = ""; LS.set("zettel", ""); } };
+  }
+  if (v === "mehr") {
+    $("#mLock").onclick = lock;
+    $("#mUpd").onclick = checkUpdate;
+    $("#mReset").onclick = async () => { await forget(); lock(); };
+  }
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-go],[data-back],[data-copy],[data-fav],[data-pdf],a.wl");
+  if (!t) return;
+  if (t.dataset.copy != null) return copy(t.dataset.copy, t);
+  if (t.dataset.fav) { toggleFav(t.dataset.fav); t.classList.toggle("on"); toast(t.classList.contains("on") ? "Zu Favoriten hinzugefügt" : "Aus Favoriten entfernt"); return; }
+  if (t.dataset.pdf) return openPdf(t.dataset.pdf, t.dataset.name);
+  if (t.classList.contains("wl")) { const n = noteBy(t.dataset.note); if (n) location.hash = "n/" + n.id; else if (t.dataset.note === "Telefonbuch") location.hash = "tel"; return; }
+  if (t.dataset.back != null) { history.length > 1 ? history.back() : (location.hash = ""); return; }
+  location.hash = t.dataset.go;
+});
+addEventListener("hashchange", route);
+addEventListener("online", () => !location.hash && route());
+addEventListener("offline", () => !location.hash && route());
+
+/* ---------- PDF ---------- */
+let pdfjs = null, pdfDoc = null, scale = 1;
+async function openPdf(fid, name) {
+  $("#viewer").classList.remove("hidden"); $("#vTitle").textContent = name; $("#pages").innerHTML = '<p style="color:#fff">Öffne …</p>';
+  try {
+    pdfjs = pdfjs || await import("./pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
+    const buf = await dec(KEY, await (await fetch("data/p/" + fid + ".bin")).arrayBuffer());
+    pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise; scale = 1; renderPdf();
+  } catch (e) { $("#pages").innerHTML = '<p style="color:#fff;padding:20px">PDF konnte nicht geöffnet werden.</p>'; }
+}
+let renderToken = 0;
+async function renderPdf() {
+  const tok = ++renderToken, box = $("#pages"); box.innerHTML = "";
+  const w = Math.min(box.clientWidth - 16, 900) * scale, dpr = Math.min(devicePixelRatio || 1, 2);
+  const canv = [];
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i); if (tok !== renderToken) return;
+    const vp0 = page.getViewport({ scale: 1 }), s = w / vp0.width, vp = page.getViewport({ scale: s * dpr });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; c.style.width = w + "px"; c.style.height = vp.height / dpr + "px";
+    box.appendChild(c); canv.push([page, c, vp]);
+  }
+  // sichtbare Seiten zuerst zeichnen
+  const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting && !en.target.dataset.done) { en.target.dataset.done = 1;
+    const [page, c, vp] = canv.find((x) => x[1] === en.target); page.render({ canvasContext: c.getContext("2d"), viewport: vp }); } }), { root: box, rootMargin: "800px" });
+  canv.forEach(([, c]) => io.observe(c));
+}
+$("#vClose").onclick = () => { $("#viewer").classList.add("hidden"); $("#pages").innerHTML = ""; pdfDoc = null; };
+$("#zIn").onclick = () => { scale = Math.min(scale * 1.4, 4); renderPdf(); };
+$("#zOut").onclick = () => { scale = Math.max(scale / 1.4, 0.6); renderPdf(); };
+
+/* ---------- Updates ---------- */
+async function checkUpdate() {
+  if (!navigator.onLine) return toast("Kein Netz – Update später");
+  try {
+    const v = await (await fetch("version.json", { cache: "no-store" })).json();
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.update();
+    toast(v.stand === DATA.stand ? "Alles aktuell" : "Neuer Stand wird geladen …");
+    if (v.stand !== DATA.stand) setTimeout(() => location.reload(), 1500);
+  } catch { toast("Update fehlgeschlagen"); }
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && !DATA) { reloaded = true; location.reload(); } });
+}
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+start();
+</script>
+</body>
+</html>
