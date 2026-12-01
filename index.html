@@ -52,6 +52,8 @@ main{padding:0 20px}
 .num.sm{background:#F1F4F7;color:var(--mut);font-weight:600;font-size:13px;min-height:34px}
 .inlinepdf{margin:10px -10px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .inlinepdf canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);border-radius:4px}
+td.code{font-family:ui-monospace,Menlo,monospace;font-weight:700;color:var(--acc2);white-space:nowrap;cursor:pointer}
+td.code.ok{background:var(--accl)}
 .num.ok{background:var(--acc);color:#fff}
 .back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
 .star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
@@ -153,6 +155,7 @@ const CAT_STYLE = {
   gyn: { bg: "#DDEFEE", fg: "#0b6665", ic: '<path d="M12 3v18M5 10h14"/>' },
   onko: { bg: "#E6E9F7", fg: "#3B4AA0", ic: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>' },
   op: { bg: "#EEE6F3", fg: "#6B3D8A", ic: '<path d="M4 20L20 4M14 4h6v6"/>' },
+  kodierung: { bg: "#E8EEF9", fg: "#2F4F8F", ic: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>' },
   orga: { bg: "#F1F1EC", fg: "#5B5A4A", ic: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>' },
   tel: { bg: "#DDEFEE", fg: "#0b6665", ic: '<path d="M5 4h4l2 5-3 2a11 11 0 005 5l2-3 5 2v4a2 2 0 01-2 2A17 17 0 013 6a2 2 0 012-2"/>' },
 };
@@ -264,8 +267,8 @@ const catName = (c) => DATA.cats.find((x) => x.id === c)?.n || "";
 const noteBy = (title) => DATA.notes.find((n) => n.t === title);
 
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); }
-async function copy(v, btn) {
-  try { await navigator.clipboard.writeText(v.replace(/\s·.*$/, "").replace(/^\D+(?=\d)/, "")); } catch { const r = document.createRange(); r.selectNodeContents(btn); getSelection().removeAllRanges(); getSelection().addRange(r); }
+async function copy(v, btn, raw) {
+  try { await navigator.clipboard.writeText(raw ? v : v.replace(/\s·.*$/, "").replace(/^\D+(?=\d)/, "")); } catch { const r = document.createRange(); r.selectNodeContents(btn); getSelection().removeAllRanges(); getSelection().addRange(r); }
   toast("Kopiert: " + v); if (btn) { btn.classList.add("ok"); setTimeout(() => btn.classList.remove("ok"), 900); }
 }
 
@@ -285,7 +288,8 @@ function vHome() {
   <div class="quick">${DATA.quick.map((q) => `<button data-copy="${esc(q.v)}"><span>${esc(q.n)}</span><b>${esc(q.v)}</b></button>`).join("")}</div>
   <h2 class="sec">Bereiche</h2>
   <div class="tiles">
-    ${DATA.cats.filter((c) => c.id !== "orga").map((c) => `<button class="tile" data-go="cat/${c.id}">${icon(c.id)}<b>${esc(c.n)}</b><small>${counts[c.id] || 0} Einträge</small></button>`).join("")}
+    ${DATA.cats.filter((c) => c.id !== "orga" && c.id !== "kodierung").map((c) => `<button class="tile" data-go="cat/${c.id}">${icon(c.id)}<b>${esc(c.n)}</b><small>${counts[c.id] || 0} Einträge</small></button>`).join("")}
+    <button class="tile" data-go="cat/kodierung">${icon("kodierung")}<b>Kodierung</b><small>ICD-10-GM und OPS</small></button>
     <button class="tile" data-go="tel">${icon("tel")}<b>Telefonbuch</b><small>${DATA.phones.length} Einträge</small></button>
     <button class="tile" data-go="cat/orga">${icon("orga")}<b>Organisatorisches</b><small>Zugänge, Arztbriefe …</small></button>
   </div>
@@ -313,6 +317,9 @@ function vNote(id) {
     + `<main><div style="margin:0 0 10px">${tag(n.c, catName(n.c))}</div><article id="art">${body}</article></main>`;
 }
 function afterNote(n) {
+  if (n.c === "kodierung") document.querySelectorAll("#art td:first-child").forEach((td) => {
+    td.classList.add("code"); td.onclick = () => copy(td.textContent.trim(), td, true);
+  });
   const btns = document.querySelectorAll("#art button.pdf");
   if (n.inl && btns.length === 1) {
     const b = btns[0], box = document.createElement("div"); box.className = "inlinepdf"; box.innerHTML = '<p style="color:var(--mut)">PDF wird geladen …</p>';
