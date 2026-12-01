@@ -54,6 +54,23 @@ main{padding:0 20px}
 .inlinepdf canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);border-radius:4px}
 td.code{font-family:ui-monospace,Menlo,monospace;font-weight:700;color:var(--acc2);white-space:nowrap;cursor:pointer}
 td.code.ok{background:var(--accl)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#E3E7EB;border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;border-radius:8px;padding:8px 0;font-size:14px;background:transparent;color:#3D4853}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600}
+.crow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #EEF1F3}
+.crow:last-child{border-bottom:0}
+.cbtn{border:0;background:var(--accl);color:var(--acc2);font:700 14px ui-monospace,Menlo,monospace;border-radius:10px;padding:0 10px;min-height:40px;min-width:84px;white-space:nowrap}
+.cbtn.ops{background:#E8EEF9;color:#2F4F8F}
+.cbtn.ok{background:var(--acc);color:#fff}
+.crow .ct{flex:1;min-width:0;font-size:14.5px;line-height:1.35}
+.crow .ct small{display:block;color:var(--mut);font-size:12px}
+.edit{border:0;background:none;color:#8A949E;padding:6px;min-width:36px;min-height:40px}
+.own{font-size:10.5px;font-weight:700;color:#9A4A0C;background:#FDEBDD;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+#sheet{position:fixed;inset:0;background:rgba(22,32,42,.45);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+#sheet .box{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#sheet label{font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+#sheet input,#sheet select{height:46px;border:1px solid #DCE1E6;border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:#fff}
+.btn.del{background:#FDECEC;color:#B42318}
 .num.ok{background:var(--acc);color:#fff}
 .back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
 .star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
@@ -289,7 +306,7 @@ function vHome() {
   <h2 class="sec">Bereiche</h2>
   <div class="tiles">
     ${DATA.cats.filter((c) => c.id !== "orga" && c.id !== "kodierung").map((c) => `<button class="tile" data-go="cat/${c.id}">${icon(c.id)}<b>${esc(c.n)}</b><small>${counts[c.id] || 0} Einträge</small></button>`).join("")}
-    <button class="tile" data-go="cat/kodierung">${icon("kodierung")}<b>Kodierung</b><small>ICD-10-GM und OPS</small></button>
+    <button class="tile" data-go="codes">${icon("kodierung")}<b>Kodierung</b><small>${allCodes().length} Codes ICD und OPS</small></button>
     <button class="tile" data-go="tel">${icon("tel")}<b>Telefonbuch</b><small>${DATA.phones.length} Einträge</small></button>
     <button class="tile" data-go="cat/orga">${icon("orga")}<b>Organisatorisches</b><small>Zugänge, Arztbriefe …</small></button>
   </div>
@@ -364,9 +381,79 @@ function vMehr() {
   return header("Mehr", { search: false }) + `<main><div class="list">
     <button class="li" id="mLock"><span class="t"><b>Jetzt sperren</b></span><span class="chev">›</span></button>
     <button class="li" id="mUpd"><span class="t"><b>Nach Aktualisierung suchen</b><small>Stand: ${esc(DATA.stand)}</small></span><span class="chev">›</span></button>
+    ${Object.keys(codeEdits()).length ? `<button class="li" id="mCodes"><span class="t"><b>Code-Änderungen an Claude übergeben</b><small>${Object.keys(codeEdits()).length} Änderung(en) – kopieren und im Chat einfügen</small></span><span class="chev">›</span></button>` : ""}
     <button class="li" id="mReset"><span class="t"><b>PIN zurücksetzen</b><small>Danach einmal mit Passwort entsperren</small></span><span class="chev">›</span></button>
   </div>
   <p style="color:var(--mut);font-size:13px;margin-top:16px">Alle Inhalte sind verschlüsselt auf diesem Gerät gespeichert und funktionieren ohne Netz. Nach 5 Minuten im Hintergrund sperrt sich die App.</p></main>`;
+}
+
+
+/* ---------- Codes (ICD/OPS) ---------- */
+const codeEdits = () => LS.get("codeEdits", {});
+function allCodes() {
+  const ed = codeEdits(), out = [];
+  DATA.codes.forEach((c) => { const e = ed[c.id]; if (e && e.del) return; out.push(e ? { ...c, ...e, own: 1 } : c); });
+  Object.entries(ed).forEach(([id, e]) => { if (e.added && !e.del) out.push({ id, ...e, own: 1 }); });
+  return out;
+}
+let codeSys = "Alle";
+const codeRow = (c, q) => `<div class="crow"><button class="cbtn ${c.s === "OPS" ? "ops" : ""}" data-code="${esc(c.c)}">${q ? hi(c.c, q) : esc(c.c)}</button>
+  <span class="ct">${q ? hi(c.t, q) : esc(c.t)}${c.own ? '<span class="own">eigene</span>' : ""}<small>${esc(c.s)} · ${esc(c.sec || "")}</small></span>
+  <button class="edit" data-edit="${c.id}" aria-label="Bearbeiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`;
+function codeMatch(c, words) { const n = norm(c.c + " " + c.t + " " + (c.sec || "") + " " + c.s); return words.every((w) => n.includes(w) || n.replace(/[.\-]/g, "").includes(w.replace(/[.\-]/g, ""))); }
+function codesListHtml(q) {
+  const words = norm(q || "").split(/\s+/).filter(Boolean);
+  let cs = allCodes().filter((c) => codeSys === "Alle" || c.s === codeSys);
+  if (words.length) cs = cs.filter((c) => codeMatch(c, words))
+    .sort((a, b) => (norm(b.c).startsWith(words[0]) ? 1 : 0) - (norm(a.c).startsWith(words[0]) ? 1 : 0));
+  if (!cs.length) return `<p style="color:var(--mut);margin-top:16px">Kein Code gefunden${q ? ` zu „${esc(q)}“` : ""}.</p>`;
+  if (words.length) return `<h2 class="sec">${cs.length} Treffer</h2><div class="list">${cs.map((c) => codeRow(c, words[0])).join("")}</div>`;
+  const secs = []; cs.forEach((c) => { const k = c.s + " · " + (c.sec || "Eigene"); let s = secs.find((x) => x.k === k); if (!s) secs.push((s = { k, items: [] })); s.items.push(c); });
+  return secs.map((s) => `<h2 class="sec">${esc(s.k)}</h2><div class="list">${s.items.map((c) => codeRow(c)).join("")}</div>`).join("");
+}
+function vCodes() {
+  const n = Object.keys(codeEdits()).length;
+  return header("Kodierung", { ph: "Code oder Begriff, z. B. HELLP, 5-749", right: `<button class="btn" id="cAdd" style="min-height:40px;padding:0 14px">+ Code</button>` })
+    .replace("</header>", `<div class="seg" id="cSeg">${["Alle", "ICD", "OPS"].map((s) => `<button class="${s === codeSys ? "on" : ""}" data-sys="${s}">${s}</button>`).join("")}</div></header>`)
+    + `<main><p style="color:var(--mut);font-size:13px;margin:4px 0 0">Tippen auf den Code kopiert ihn. Vor der Abrechnung mit dem aktuellen Katalog im SAP abgleichen.${n ? ` <b>${n} eigene Änderung${n > 1 ? "en" : ""}</b> – unter Mehr an Claude übergeben.` : ""}</p><div id="cres">${codesListHtml("")}</div></main>`;
+}
+function editCode(id) {
+  const c = id ? allCodes().find((x) => x.id === id) : { s: codeSys === "OPS" ? "OPS" : "ICD", c: "", t: "", sec: "" };
+  if (!c) return;
+  const secs = [...new Set(allCodes().map((x) => x.sec).filter(Boolean))];
+  const d = document.createElement("div"); d.id = "sheet";
+  d.innerHTML = `<div class="box" role="dialog" aria-label="Code bearbeiten">
+    <b style="font-size:18px">${id ? "Code bearbeiten" : "Neuer Code"}</b>
+    <label>System<select id="eS"><option${c.s === "ICD" ? " selected" : ""}>ICD</option><option${c.s === "OPS" ? " selected" : ""}>OPS</option></select></label>
+    <label>Code<input id="eC" value="${esc(c.c)}" autocomplete="off" autocapitalize="characters"></label>
+    <label>Bedeutung<input id="eT" value="${esc(c.t)}" autocomplete="off"></label>
+    <label>Bereich<input id="eB" value="${esc(c.sec || "")}" list="eBl" autocomplete="off"><datalist id="eBl">${secs.map((s) => `<option value="${esc(s)}">`).join("")}</datalist></label>
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
+      <button class="btn" id="eSave">Speichern</button><button class="btn sec" id="eCancel">Abbrechen</button>
+      ${id ? `<button class="btn del" id="eDel">Löschen</button>` : ""}
+      ${id && codeEdits()[id] && !codeEdits()[id].added ? `<button class="btn sec" id="eReset">Original</button>` : ""}
+    </div></div>`;
+  document.body.appendChild(d);
+  const close = () => { d.remove(); refreshCodes(); };
+  d.onclick = (e) => { if (e.target === d) d.remove(); };
+  $("#eCancel").onclick = () => d.remove();
+  $("#eSave").onclick = () => {
+    const v = { s: $("#eS").value, c: $("#eC").value.trim(), t: $("#eT").value.trim(), sec: $("#eB").value.trim() };
+    if (!v.c || !v.t) return toast("Code und Bedeutung ausfüllen");
+    const ed = codeEdits();
+    if (id) ed[id] = { ...(ed[id] || {}), ...v }; else ed["e" + Date.now().toString(36)] = { ...v, added: 1 };
+    LS.set("codeEdits", ed); toast("Gespeichert"); close();
+  };
+  if ($("#eDel")) $("#eDel").onclick = () => { const ed = codeEdits(); if (ed[id] && ed[id].added) delete ed[id]; else ed[id] = { ...(ed[id] || {}), del: 1 }; LS.set("codeEdits", ed); toast("Gelöscht"); close(); };
+  if ($("#eReset")) $("#eReset").onclick = () => { const ed = codeEdits(); delete ed[id]; LS.set("codeEdits", ed); toast("Original wiederhergestellt"); close(); };
+  setTimeout(() => (id ? $("#eT") : $("#eC")).focus(), 50);
+}
+function refreshCodes() { if (location.hash !== "#codes") return; const q = $("#q") ? $("#q").value.trim() : ""; route(); if (q) { $("#q").value = q; $("#q").oninput(); } }
+function codeEditsText() {
+  const ed = codeEdits(), orig = Object.fromEntries(DATA.codes.map((c) => [c.id, c]));
+  return Object.entries(ed).map(([id, e]) => e.added ? `NEU: ${e.s} ${e.c} – ${e.t} (Bereich: ${e.sec || "-"})`
+    : e.del ? `LÖSCHEN: ${orig[id] ? orig[id].s + " " + orig[id].c + " – " + orig[id].t : id}`
+    : `ÄNDERN: ${orig[id] ? orig[id].s + " " + orig[id].c : id} → ${e.s} ${e.c} – ${e.t} (Bereich: ${e.sec || "-"})`).join("\n");
 }
 
 /* ---------- Suche ---------- */
@@ -384,12 +471,14 @@ function searchHtml(q, onlyPhones) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   const match = (t) => { const n = norm(t); return words.every((w) => n.includes(w)); };
   const ph = DATA.phones.filter((p) => match(p.n + " " + p.sec + " " + p.v));
-  const ns = onlyPhones ? [] : DATA.notes.filter((n) => match(n.t + " " + n.x + " " + n.g.join(" ") + " " + catName(n.c)))
+  const cs = onlyPhones ? [] : allCodes().filter((c) => codeMatch(c, words)).slice(0, 40);
+  const ns = onlyPhones ? [] : DATA.notes.filter((n) => n.c !== "kodierung" && match(n.t + " " + n.x + " " + n.g.join(" ") + " " + catName(n.c)))
     .sort((a, b) => (match(b.t) ? 1 : 0) - (match(a.t) ? 1 : 0));
-  if (!ph.length && !ns.length) return `<p style="color:var(--mut);margin-top:16px">Nichts gefunden zu „${esc(q)}“.</p>`;
+  if (!ph.length && !ns.length && !cs.length) return `<p style="color:var(--mut);margin-top:16px">Nichts gefunden zu „${esc(q)}“.</p>`;
   let h = "";
   if (ns.length) h += `<h2 class="sec">Einträge (${ns.length})</h2><div class="list">${ns.map((n) => `<button class="li" data-go="${n.k === "phone" ? "tel" : "n/" + n.id}"><span class="t"><b>${hi(n.t, words[0])}</b><small>${snippet(n.x, words[0])}</small></span>${tag(n.c, catName(n.c))}</button>`).join("")}</div>`;
   if (ph.length) h += `<h2 class="sec">Telefon (${ph.length})</h2><div class="list">${ph.map(phoneRow).join("")}</div>`;
+  if (cs.length) h += `<h2 class="sec">Codes (${cs.length})</h2><div class="list">${cs.map((c) => codeRow(c, words[0])).join("")}</div>`;
   return h;
 }
 
@@ -403,12 +492,14 @@ function route() {
   const [v, a] = h.split("/");
   Q = "";
   let html, after = null;
+  if (v === "cat" && a === "kodierung") { location.replace("#codes"); return; }
   if (v === "cat") html = vCat(a);
   else if (v === "n") { html = vNote(a); after = () => afterNote(DATA.notes.find((x) => x.id === a)); }
   else if (v === "tel") html = vTel();
   else if (v === "fav") html = vFav();
   else if (v === "zettel") html = vZettel();
   else if (v === "mehr") html = vMehr();
+  else if (v === "codes") html = vCodes();
   else html = vHome();
   $("#app").innerHTML = html; window.scrollTo(0, 0);
   document.querySelectorAll("nav.bar button").forEach((b) => b.classList.toggle("on", b.dataset.go === (v || "")));
@@ -416,7 +507,13 @@ function route() {
 }
 function wire(v) {
   const q = $("#q");
-  if (q) {
+  if (q && v === "codes") {
+    q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#cres").innerHTML = codesListHtml(Q); };
+    $("#qx").onclick = () => { q.value = ""; q.oninput(); q.focus(); };
+    $("#cSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; codeSys = b.dataset.sys;
+      [...$("#cSeg").children].forEach((x) => x.classList.toggle("on", x === b)); q.oninput(); };
+    $("#cAdd").onclick = () => editCode(null);
+  } else if (q) {
     const base = $("#res").innerHTML;
     q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#res").innerHTML = Q ? searchHtml(Q, v === "tel") : base; };
     $("#qx").onclick = () => { q.value = ""; q.oninput(); q.focus(); };
@@ -430,11 +527,14 @@ function wire(v) {
     $("#mLock").onclick = lock;
     $("#mUpd").onclick = checkUpdate;
     $("#mReset").onclick = async () => { await forget(); lock(); };
+    if ($("#mCodes")) $("#mCodes").onclick = () => copy("Klinik-App, Code-Änderungen bitte dauerhaft übernehmen:\n" + codeEditsText(), null, true);
   }
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-go],[data-back],[data-copy],[data-fav],[data-pdf],a.wl");
+  const t = e.target.closest("[data-go],[data-back],[data-copy],[data-fav],[data-pdf],[data-code],[data-edit],a.wl");
   if (!t) return;
+  if (t.dataset.code != null) return copy(t.dataset.code, t, true);
+  if (t.dataset.edit) return editCode(t.dataset.edit);
   if (t.dataset.copy != null) return copy(t.dataset.copy, t);
   if (t.dataset.fav) { toggleFav(t.dataset.fav); t.classList.toggle("on"); toast(t.classList.contains("on") ? "Zu Favoriten hinzugefügt" : "Aus Favoriten entfernt"); return; }
   if (t.dataset.pdf) return openPdf(t.dataset.pdf, t.dataset.name);
