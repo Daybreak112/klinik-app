@@ -80,6 +80,9 @@ td.code.ok{background:var(--accl)}
 #selbar{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:15;display:flex;justify-content:center;padding:0 16px}
 #selbar div{background:var(--ink);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.25);width:100%;max-width:560px}
 #selbar b{flex:1;font-size:14px}
+article td:first-child{min-width:96px;font-weight:500;hyphens:manual;-webkit-hyphens:manual}
+article .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px -6px}
+article .tw table{margin:0}
 .num.ok{background:var(--acc);color:#fff}
 .back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
 .star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
@@ -87,7 +90,7 @@ td.code.ok{background:var(--accl)}
 article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 16px 16px;overflow-wrap:anywhere}
 article h2{font-size:18px;margin:18px 0 6px}article h3{font-size:16px;margin:16px 0 4px}
 article table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14.5px}
-article th,article td{border-bottom:1px solid #EEF1F3;padding:8px 6px;text-align:left;vertical-align:top}
+article th,article td{overflow-wrap:normal;word-break:normal;hyphens:auto;-webkit-hyphens:auto;border-bottom:1px solid #EEF1F3;padding:8px 6px;text-align:left;vertical-align:top}
 article th{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
 article ul,article ol{padding-left:20px}article li{margin:3px 0}
 article a.wl{color:var(--acc2);font-weight:600;text-decoration:underline}
