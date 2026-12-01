@@ -71,6 +71,15 @@ td.code.ok{background:var(--accl)}
 #sheet label{font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;gap:4px}
 #sheet input,#sheet select{height:46px;border:1px solid #DCE1E6;border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:#fff}
 .btn.del{background:#FDECEC;color:#B42318}
+.fold{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:14px 2px 8px;text-align:left;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.fold span:first-child{flex:1}.fold small{font-size:12px;background:#E3E7EB;color:var(--ink);border-radius:999px;padding:1px 8px;text-transform:none;letter-spacing:0}
+.fold .chev{transition:transform .2s;font-size:18px}.fold.open .chev{transform:rotate(90deg)}
+.selrow{width:100%;border:0;background:none;text-align:left}
+.chk{width:22px;height:22px;border-radius:6px;border:2px solid #B9C1C9;flex-shrink:0}
+.selrow.on{background:#F3FAF9}.selrow.on .chk{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px #fff}
+#selbar{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:15;display:flex;justify-content:center;padding:0 16px}
+#selbar div{background:var(--ink);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.25);width:100%;max-width:560px}
+#selbar b{flex:1;font-size:14px}
 .num.ok{background:var(--acc);color:#fff}
 .back{border:0;background:none;color:var(--acc2);font-weight:600;font-size:15px;padding:0;min-height:40px}
 .star{border:0;background:none;font-size:24px;color:#C2C8CE;padding:4px 6px;line-height:1}
@@ -397,14 +406,15 @@ function allCodes() {
   return out;
 }
 let codeSys = "Alle";
-const SP_ORDER = ["Schwangerschaft und Geburt", "Endometriose", "Myome", "Hysterektomie und Adnexe", "Diagnostik"];
+const SP_ORDER = ["Schwangerschaft", "Abort und EUG", "Geburt", "Nachgeburt und Wochenbett", "Endometriose", "Myome", "Hysterektomie und Adnexe", "Diagnostik"];
 const spSlug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const spOf = (c) => c.sp || "Eigene";
 function sparten() {
   const m = {}; allCodes().forEach((c) => (m[spOf(c)] = (m[spOf(c)] || 0) + 1));
   return Object.keys(m).sort((a, b) => ((SP_ORDER.indexOf(a) + 1) || 99) - ((SP_ORDER.indexOf(b) + 1) || 99)).map((n) => ({ n, k: spSlug(n), cnt: m[n] }));
 }
-const codeRow = (c, q, showSp) => `<div class="crow"><button class="cbtn ${c.s === "OPS" ? "ops" : ""}" data-code="${esc(c.c)}">${q ? hi(c.c, q) : esc(c.c)}</button>
+let selMode = false, sel = new Set();
+const codeRow = (c, q, showSp) => selMode ? `<button class="crow selrow${sel.has(c.id) ? " on" : ""}" data-sel="${c.id}"><span class="chk" aria-hidden="true"></span><span class="cbtn ${c.s === "OPS" ? "ops" : ""}" style="display:flex;align-items:center;justify-content:center">${esc(c.c)}</span><span class="ct">${esc(c.t)}<small>${esc(spOf(c))}</small></span></button>` : `<div class="crow"><button class="cbtn ${c.s === "OPS" ? "ops" : ""}" data-code="${esc(c.c)}">${q ? hi(c.c, q) : esc(c.c)}</button>
   <span class="ct">${q ? hi(c.t, q) : esc(c.t)}${c.own ? '<span class="own">eigene</span>' : ""}<small>${[c.s, showSp ? spOf(c) : "", c.sec && c.sec !== c.s ? c.sec : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
   <button class="edit" data-edit="${c.id}" aria-label="Bearbeiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`;
 function codeMatch(c, words) { const n = norm(c.c + " " + c.t + " " + (c.sec || "") + " " + spOf(c) + " " + c.s); return words.every((w) => n.includes(w) || n.replace(/[.\-]/g, "").includes(w.replace(/[.\-]/g, ""))); }
@@ -415,16 +425,21 @@ function codesListHtml(q, sp) {
   if (!words.length && !sp) {
     // Übersicht der Sparten
     const sps = sparten().map((s) => ({ ...s, cnt: cs.filter((c) => spOf(c) === s.n).length })).filter((s) => s.cnt);
-    return `<h2 class="sec">Sparten</h2><div class="list">${sps.map((s) => `<button class="li" data-go="codes/${s.k}"><span class="t"><b>${esc(s.n)}</b><small>${s.cnt} Codes</small></span><span class="chev">›</span></button>`).join("")}</div>`;
+    return `<h2 class="sec">Sparten</h2><div class="tiles">${sps.map((s, i) => `<button class="tile" data-go="codes/${s.k}">${spIcon(i)}<b>${esc(s.n)}</b><small>${s.cnt} Codes</small></button>`).join("")}</div>`;
   }
   if (words.length) cs = cs.filter((c) => codeMatch(c, words))
     .sort((a, b) => (norm(b.c).startsWith(words[0]) ? 1 : 0) - (norm(a.c).startsWith(words[0]) ? 1 : 0));
   if (!cs.length) return `<p style="color:var(--mut);margin-top:16px">Kein Code gefunden${q ? ` zu „${esc(q)}“` : ""}.</p>`;
   if (words.length) return `<h2 class="sec">${cs.length} Treffer</h2><div class="list">${cs.map((c) => codeRow(c, words[0], !sp)).join("")}</div>`;
-  const secs = []; cs.forEach((c) => { const k = c.sec || "Eigene"; let s = secs.find((x) => x.k === k); if (!s) secs.push((s = { k, items: [] })); s.items.push(c); });
-  return secs.map((s) => `<h2 class="sec">${esc(s.k)}</h2><div class="list">${s.items.map((c) => codeRow(c)).join("")}</div>`).join("");
+  const secs = []; cs.forEach((c) => { const k = c.sec || "Ohne Bereich"; let s = secs.find((x) => x.k === k); if (!s) secs.push((s = { k, items: [] })); s.items.push(c); });
+  const open = LS.get("openSec", {});
+  return `<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="back" id="cAll">${secs.every((s) => open[sp + "|" + s.k]) ? "Alle zuklappen" : "Alle aufklappen"}</button></div>`
+    + secs.map((s) => { const o = selMode || open[sp + "|" + s.k];
+      return `<button class="fold${o ? " open" : ""}" data-fold="${esc(sp + "|" + s.k)}"><span>${esc(s.k)}</span><small>${s.items.length}</small><span class="chev">›</span></button>${o ? `<div class="list">${s.items.map((c) => codeRow(c)).join("")}</div>` : ""}`; }).join("");
 }
 let codeSp = "";
+const SP_COL = [["#FDEBDD", "#9A4A0C"], ["#FBE4E6", "#A3243B"], ["#DDEFEE", "#0b6665"], ["#E6E9F7", "#3B4AA0"], ["#EEE6F3", "#6B3D8A"], ["#E8F3E2", "#3D6B22"], ["#F1F1EC", "#5B5A4A"], ["#E8EEF9", "#2F4F8F"]];
+const spIcon = (i) => { const [bg, fg] = SP_COL[i % SP_COL.length]; return `<i style="background:${bg}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${fg}" stroke-width="2" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></i>`; };
 function vCodes(sp) {
   codeSp = sp || "";
   const spName = sp ? (sparten().find((s) => s.k === sp) || { n: "Kodierung" }).n : "";
@@ -432,7 +447,26 @@ function vCodes(sp) {
   return header(sp ? spName : "Kodierung", { back: sp ? "Kodierung" : null, ph: sp ? `In ${spName} suchen` : "Alle Codes durchsuchen, z. B. HELLP, 5-749",
       right: `<button class="btn" id="cAdd" style="min-height:40px;padding:0 14px">+ Code</button>` })
     .replace("</header>", `<div class="seg" id="cSeg">${["Alle", "ICD", "OPS"].map((s) => `<button class="${s === codeSys ? "on" : ""}" data-sys="${s}">${s}</button>`).join("")}</div></header>`)
-    + `<main><p style="color:var(--mut);font-size:13px;margin:4px 0 0">Tippen auf den Code kopiert ihn. Vor der Abrechnung mit dem aktuellen Katalog im SAP abgleichen.${n ? ` <b>${n} eigene Änderung${n > 1 ? "en" : ""}</b> – unter Mehr an Claude übergeben.` : ""}</p><div id="cres">${codesListHtml("", codeSp)}</div></main>`;
+    + `<main>${sp ? `<div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn sec" id="cSel" style="min-height:36px;padding:0 12px;font-size:14px">${selMode ? "Fertig" : "Auswählen und verschieben"}</button></div>` : ""}<p style="color:var(--mut);font-size:13px;margin:6px 0 0">Tippen auf den Code kopiert ihn. Vor der Abrechnung mit dem aktuellen Katalog im SAP abgleichen.${n ? ` <b>${n} eigene Änderung${n > 1 ? "en" : ""}</b> – unter Mehr an Claude übergeben.` : ""}</p><div id="cres">${codesListHtml("", codeSp)}</div></main>`;
+}
+function selBar() {
+  let b = $("#selbar"); if (!selMode) { b && b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "selbar"; document.body.appendChild(b); }
+  b.innerHTML = `<div><b>${sel.size} ausgewählt</b><button class="btn" id="sMove" ${sel.size ? "" : "disabled"} style="min-height:40px">Verschieben nach …</button></div>`;
+  $("#sMove").onclick = moveSheet;
+}
+function moveSheet() {
+  const d = document.createElement("div"); d.id = "sheet";
+  const cur = (sparten().find((s) => s.k === codeSp) || {}).n;
+  d.innerHTML = `<div class="box" role="dialog" aria-label="Verschieben"><b style="font-size:18px">${sel.size} Code${sel.size > 1 ? "s" : ""} verschieben nach</b>
+    <div class="tiles">${sparten().filter((s) => s.n !== cur).map((s) => `<button class="tile" data-to="${esc(s.n)}"><b>${esc(s.n)}</b><small>${s.cnt} Codes</small></button>`).join("")}</div>
+    <label>Oder neue Sparte<input id="mNew" placeholder="z. B. Lieblingscodes" autocomplete="off"></label>
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="mGo">In neue Sparte</button><button class="btn sec" id="mX">Abbrechen</button></div></div>`;
+  document.body.appendChild(d);
+  const go = (to) => { if (!to) return; const ed = codeEdits(); sel.forEach((id) => (ed[id] = { ...(ed[id] || {}), sp: to })); LS.set("codeEdits", ed);
+    toast(`${sel.size} nach „${to}“ verschoben`); sel.clear(); d.remove(); selBar(); refreshCodes(); };
+  d.onclick = (e) => { const tb = e.target.closest("[data-to]"); if (tb) return go(tb.dataset.to); if (e.target === d) d.remove(); };
+  $("#mGo").onclick = () => go($("#mNew").value.trim()); $("#mX").onclick = () => d.remove();
 }
 function editCode(id) {
   const c = id ? allCodes().find((x) => x.id === id) : { s: codeSys === "OPS" ? "OPS" : "ICD", c: "", t: "", sec: "" };
@@ -507,6 +541,7 @@ function route() {
   if (!DATA) return;
   freeInline();
   const h = decodeURIComponent(location.hash.slice(1));
+  if (!h.startsWith("codes/") && selMode) { selMode = false; sel.clear(); selBar(); }
   const [v, a] = h.split("/");
   Q = "";
   let html, after = null;
@@ -531,6 +566,14 @@ function wire(v) {
     $("#cSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; codeSys = b.dataset.sys;
       [...$("#cSeg").children].forEach((x) => x.classList.toggle("on", x === b)); q.oninput(); };
     $("#cAdd").onclick = () => editCode(null);
+    if ($("#cSel")) $("#cSel").onclick = () => { selMode = !selMode; sel.clear(); refreshCodes(); };
+    $("#cres").onclick = (e) => {
+      const f = e.target.closest("[data-fold]"); if (f) { const o = LS.get("openSec", {}); o[f.dataset.fold] = !o[f.dataset.fold]; LS.set("openSec", o); $("#cres").innerHTML = codesListHtml(Q, codeSp); return; }
+      if (e.target.closest("#cAll")) { const o = LS.get("openSec", {}), keys = [...document.querySelectorAll("[data-fold]")].map((x) => x.dataset.fold), all = keys.every((k) => o[k]);
+        keys.forEach((k) => (o[k] = !all)); LS.set("openSec", o); $("#cres").innerHTML = codesListHtml(Q, codeSp); return; }
+      const s = e.target.closest("[data-sel]"); if (s) { sel.has(s.dataset.sel) ? sel.delete(s.dataset.sel) : sel.add(s.dataset.sel); s.classList.toggle("on"); selBar(); }
+    };
+    selBar();
   } else if (q) {
     const base = $("#res").innerHTML;
     q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#res").innerHTML = Q ? searchHtml(Q, v === "tel") : base; };
