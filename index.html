@@ -397,25 +397,42 @@ function allCodes() {
   return out;
 }
 let codeSys = "Alle";
-const codeRow = (c, q) => `<div class="crow"><button class="cbtn ${c.s === "OPS" ? "ops" : ""}" data-code="${esc(c.c)}">${q ? hi(c.c, q) : esc(c.c)}</button>
-  <span class="ct">${q ? hi(c.t, q) : esc(c.t)}${c.own ? '<span class="own">eigene</span>' : ""}<small>${esc(c.s)} · ${esc(c.sec || "")}</small></span>
+const SP_ORDER = ["Schwangerschaft und Geburt", "Endometriose", "Myome", "Hysterektomie und Adnexe", "Diagnostik"];
+const spSlug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const spOf = (c) => c.sp || "Eigene";
+function sparten() {
+  const m = {}; allCodes().forEach((c) => (m[spOf(c)] = (m[spOf(c)] || 0) + 1));
+  return Object.keys(m).sort((a, b) => ((SP_ORDER.indexOf(a) + 1) || 99) - ((SP_ORDER.indexOf(b) + 1) || 99)).map((n) => ({ n, k: spSlug(n), cnt: m[n] }));
+}
+const codeRow = (c, q, showSp) => `<div class="crow"><button class="cbtn ${c.s === "OPS" ? "ops" : ""}" data-code="${esc(c.c)}">${q ? hi(c.c, q) : esc(c.c)}</button>
+  <span class="ct">${q ? hi(c.t, q) : esc(c.t)}${c.own ? '<span class="own">eigene</span>' : ""}<small>${[c.s, showSp ? spOf(c) : "", c.sec && c.sec !== c.s ? c.sec : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
   <button class="edit" data-edit="${c.id}" aria-label="Bearbeiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`;
-function codeMatch(c, words) { const n = norm(c.c + " " + c.t + " " + (c.sec || "") + " " + c.s); return words.every((w) => n.includes(w) || n.replace(/[.\-]/g, "").includes(w.replace(/[.\-]/g, ""))); }
-function codesListHtml(q) {
+function codeMatch(c, words) { const n = norm(c.c + " " + c.t + " " + (c.sec || "") + " " + spOf(c) + " " + c.s); return words.every((w) => n.includes(w) || n.replace(/[.\-]/g, "").includes(w.replace(/[.\-]/g, ""))); }
+// sp = Sparten-Slug oder "" (alle)
+function codesListHtml(q, sp) {
   const words = norm(q || "").split(/\s+/).filter(Boolean);
-  let cs = allCodes().filter((c) => codeSys === "Alle" || c.s === codeSys);
+  let cs = allCodes().filter((c) => (codeSys === "Alle" || c.s === codeSys) && (!sp || spSlug(spOf(c)) === sp));
+  if (!words.length && !sp) {
+    // Übersicht der Sparten
+    const sps = sparten().map((s) => ({ ...s, cnt: cs.filter((c) => spOf(c) === s.n).length })).filter((s) => s.cnt);
+    return `<h2 class="sec">Sparten</h2><div class="list">${sps.map((s) => `<button class="li" data-go="codes/${s.k}"><span class="t"><b>${esc(s.n)}</b><small>${s.cnt} Codes</small></span><span class="chev">›</span></button>`).join("")}</div>`;
+  }
   if (words.length) cs = cs.filter((c) => codeMatch(c, words))
     .sort((a, b) => (norm(b.c).startsWith(words[0]) ? 1 : 0) - (norm(a.c).startsWith(words[0]) ? 1 : 0));
   if (!cs.length) return `<p style="color:var(--mut);margin-top:16px">Kein Code gefunden${q ? ` zu „${esc(q)}“` : ""}.</p>`;
-  if (words.length) return `<h2 class="sec">${cs.length} Treffer</h2><div class="list">${cs.map((c) => codeRow(c, words[0])).join("")}</div>`;
-  const secs = []; cs.forEach((c) => { const k = c.s + " · " + (c.sec || "Eigene"); let s = secs.find((x) => x.k === k); if (!s) secs.push((s = { k, items: [] })); s.items.push(c); });
+  if (words.length) return `<h2 class="sec">${cs.length} Treffer</h2><div class="list">${cs.map((c) => codeRow(c, words[0], !sp)).join("")}</div>`;
+  const secs = []; cs.forEach((c) => { const k = c.sec || "Eigene"; let s = secs.find((x) => x.k === k); if (!s) secs.push((s = { k, items: [] })); s.items.push(c); });
   return secs.map((s) => `<h2 class="sec">${esc(s.k)}</h2><div class="list">${s.items.map((c) => codeRow(c)).join("")}</div>`).join("");
 }
-function vCodes() {
+let codeSp = "";
+function vCodes(sp) {
+  codeSp = sp || "";
+  const spName = sp ? (sparten().find((s) => s.k === sp) || { n: "Kodierung" }).n : "";
   const n = Object.keys(codeEdits()).length;
-  return header("Kodierung", { ph: "Code oder Begriff, z. B. HELLP, 5-749", right: `<button class="btn" id="cAdd" style="min-height:40px;padding:0 14px">+ Code</button>` })
+  return header(sp ? spName : "Kodierung", { back: sp ? "Kodierung" : null, ph: sp ? `In ${spName} suchen` : "Alle Codes durchsuchen, z. B. HELLP, 5-749",
+      right: `<button class="btn" id="cAdd" style="min-height:40px;padding:0 14px">+ Code</button>` })
     .replace("</header>", `<div class="seg" id="cSeg">${["Alle", "ICD", "OPS"].map((s) => `<button class="${s === codeSys ? "on" : ""}" data-sys="${s}">${s}</button>`).join("")}</div></header>`)
-    + `<main><p style="color:var(--mut);font-size:13px;margin:4px 0 0">Tippen auf den Code kopiert ihn. Vor der Abrechnung mit dem aktuellen Katalog im SAP abgleichen.${n ? ` <b>${n} eigene Änderung${n > 1 ? "en" : ""}</b> – unter Mehr an Claude übergeben.` : ""}</p><div id="cres">${codesListHtml("")}</div></main>`;
+    + `<main><p style="color:var(--mut);font-size:13px;margin:4px 0 0">Tippen auf den Code kopiert ihn. Vor der Abrechnung mit dem aktuellen Katalog im SAP abgleichen.${n ? ` <b>${n} eigene Änderung${n > 1 ? "en" : ""}</b> – unter Mehr an Claude übergeben.` : ""}</p><div id="cres">${codesListHtml("", codeSp)}</div></main>`;
 }
 function editCode(id) {
   const c = id ? allCodes().find((x) => x.id === id) : { s: codeSys === "OPS" ? "OPS" : "ICD", c: "", t: "", sec: "" };
@@ -427,6 +444,7 @@ function editCode(id) {
     <label>System<select id="eS"><option${c.s === "ICD" ? " selected" : ""}>ICD</option><option${c.s === "OPS" ? " selected" : ""}>OPS</option></select></label>
     <label>Code<input id="eC" value="${esc(c.c)}" autocomplete="off" autocapitalize="characters"></label>
     <label>Bedeutung<input id="eT" value="${esc(c.t)}" autocomplete="off"></label>
+    <label>Sparte<input id="eP" value="${esc(c.sp || (codeSp ? (sparten().find((s) => s.k === codeSp) || {}).n || "" : ""))}" list="ePl" autocomplete="off"><datalist id="ePl">${sparten().map((s) => `<option value="${esc(s.n)}">`).join("")}</datalist></label>
     <label>Bereich<input id="eB" value="${esc(c.sec || "")}" list="eBl" autocomplete="off"><datalist id="eBl">${secs.map((s) => `<option value="${esc(s)}">`).join("")}</datalist></label>
     <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
       <button class="btn" id="eSave">Speichern</button><button class="btn sec" id="eCancel">Abbrechen</button>
@@ -438,7 +456,7 @@ function editCode(id) {
   d.onclick = (e) => { if (e.target === d) d.remove(); };
   $("#eCancel").onclick = () => d.remove();
   $("#eSave").onclick = () => {
-    const v = { s: $("#eS").value, c: $("#eC").value.trim(), t: $("#eT").value.trim(), sec: $("#eB").value.trim() };
+    const v = { s: $("#eS").value, c: $("#eC").value.trim(), t: $("#eT").value.trim(), sp: $("#eP").value.trim() || "Eigene", sec: $("#eB").value.trim() };
     if (!v.c || !v.t) return toast("Code und Bedeutung ausfüllen");
     const ed = codeEdits();
     if (id) ed[id] = { ...(ed[id] || {}), ...v }; else ed["e" + Date.now().toString(36)] = { ...v, added: 1 };
@@ -448,12 +466,12 @@ function editCode(id) {
   if ($("#eReset")) $("#eReset").onclick = () => { const ed = codeEdits(); delete ed[id]; LS.set("codeEdits", ed); toast("Original wiederhergestellt"); close(); };
   setTimeout(() => (id ? $("#eT") : $("#eC")).focus(), 50);
 }
-function refreshCodes() { if (location.hash !== "#codes") return; const q = $("#q") ? $("#q").value.trim() : ""; route(); if (q) { $("#q").value = q; $("#q").oninput(); } }
+function refreshCodes() { if (!location.hash.startsWith("#codes")) return; const q = $("#q") ? $("#q").value.trim() : ""; route(); if (q) { $("#q").value = q; $("#q").oninput(); } }
 function codeEditsText() {
   const ed = codeEdits(), orig = Object.fromEntries(DATA.codes.map((c) => [c.id, c]));
-  return Object.entries(ed).map(([id, e]) => e.added ? `NEU: ${e.s} ${e.c} – ${e.t} (Bereich: ${e.sec || "-"})`
+  return Object.entries(ed).map(([id, e]) => e.added ? `NEU: ${e.s} ${e.c} – ${e.t} (Sparte: ${e.sp || "-"}, Bereich: ${e.sec || "-"})`
     : e.del ? `LÖSCHEN: ${orig[id] ? orig[id].s + " " + orig[id].c + " – " + orig[id].t : id}`
-    : `ÄNDERN: ${orig[id] ? orig[id].s + " " + orig[id].c : id} → ${e.s} ${e.c} – ${e.t} (Bereich: ${e.sec || "-"})`).join("\n");
+    : `ÄNDERN: ${orig[id] ? orig[id].s + " " + orig[id].c : id} → ${e.s} ${e.c} – ${e.t} (Sparte: ${e.sp || "-"}, Bereich: ${e.sec || "-"})`).join("\n");
 }
 
 /* ---------- Suche ---------- */
@@ -478,7 +496,7 @@ function searchHtml(q, onlyPhones) {
   let h = "";
   if (ns.length) h += `<h2 class="sec">Einträge (${ns.length})</h2><div class="list">${ns.map((n) => `<button class="li" data-go="${n.k === "phone" ? "tel" : "n/" + n.id}"><span class="t"><b>${hi(n.t, words[0])}</b><small>${snippet(n.x, words[0])}</small></span>${tag(n.c, catName(n.c))}</button>`).join("")}</div>`;
   if (ph.length) h += `<h2 class="sec">Telefon (${ph.length})</h2><div class="list">${ph.map(phoneRow).join("")}</div>`;
-  if (cs.length) h += `<h2 class="sec">Codes (${cs.length})</h2><div class="list">${cs.map((c) => codeRow(c, words[0])).join("")}</div>`;
+  if (cs.length) h += `<h2 class="sec">Codes (${cs.length})</h2><div class="list">${cs.map((c) => codeRow(c, words[0], true)).join("")}</div>`;
   return h;
 }
 
@@ -499,7 +517,7 @@ function route() {
   else if (v === "fav") html = vFav();
   else if (v === "zettel") html = vZettel();
   else if (v === "mehr") html = vMehr();
-  else if (v === "codes") html = vCodes();
+  else if (v === "codes") html = vCodes(a);
   else html = vHome();
   $("#app").innerHTML = html; window.scrollTo(0, 0);
   document.querySelectorAll("nav.bar button").forEach((b) => b.classList.toggle("on", b.dataset.go === (v || "")));
@@ -508,7 +526,7 @@ function route() {
 function wire(v) {
   const q = $("#q");
   if (q && v === "codes") {
-    q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#cres").innerHTML = codesListHtml(Q); };
+    q.oninput = () => { Q = q.value.trim(); $("#qx").classList.toggle("hidden", !Q); $("#cres").innerHTML = codesListHtml(Q, codeSp); };
     $("#qx").onclick = () => { q.value = ""; q.oninput(); q.focus(); };
     $("#cSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; codeSys = b.dataset.sys;
       [...$("#cSeg").children].forEach((x) => x.classList.toggle("on", x === b)); q.oninput(); };

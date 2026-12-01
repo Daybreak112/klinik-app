@@ -1,5 +1,5 @@
 // Klinik-App Service Worker – hält alles für den Offline-Betrieb bereit.
-const VERSION = "c0caa60856";
+const VERSION = "1d0515f371";
 const CACHE = "klinik-" + VERSION;
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png",
   "pdf.min.mjs", "pdf.worker.min.mjs", "key.json", "data/inhalt.bin", "version.json"];
